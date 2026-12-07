@@ -292,11 +292,10 @@ working directory, copy them manually to the configuration directory.
 Optional user sounds go in its `sounds` subdirectory. Most effects are
 procedurally generated or optional; no external audio files are required.
 
-The tag workflow runs tests and builds standalone archives for Windows, Linux,
-and Apple Silicon macOS. After merging, create and push a version tag such as
+The tag workflow runs tests and builds standalone archives for Windows and Linux. After merging, create and push a version tag such as
 `v1.0.0` on the desired commit; GitHub Actions publishes a release only after
 all builds and packaged smoke tests succeed. Archives contain the bundled fonts,
 licenses and sounds directory. Run the executable inside the extracted folder;
-keep the entire folder together. macOS builds are unsigned. Python dependencies
+keep the entire folder together. macOS releases are not currently built. Python dependencies
 for development and release builds are in `requirements-dev.txt` and
 `requirements-build.txt` respectively.
