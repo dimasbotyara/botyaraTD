@@ -770,5 +770,15 @@ class Game:
 
 
 if __name__ == "__main__":
-    game = Game()
-    game.run()
+    if "--self-test" in sys.argv:
+        # Exercise the packaged resources and audio without requiring a real display.
+        from fonts import get_font
+        from paths import RESOURCE_DIR
+        pygame.init()
+        get_font(20).render("Test Привет 😀", True, (255, 255, 255))
+        assert (RESOURCE_DIR / "sounds" / "license.txt").is_file()
+        pygame.quit()
+        print("Self-test passed")
+    else:
+        game = Game()
+        game.run()

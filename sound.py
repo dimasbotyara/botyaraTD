@@ -8,6 +8,7 @@ import logging
 from pathlib import Path
 
 from config import config_manager
+from paths import config_dir
 
 SOUNDS_DIR = Path(__file__).resolve().parent / "sounds"
 logger = logging.getLogger(__name__)
@@ -96,7 +97,9 @@ class SoundManager:
         for key in external_keys:
             loaded = False
             for ext in [".wav", ".mp3", ".ogg"]:
-                file_path = os.path.join(SOUNDS_DIR, f"{key}{ext}")
+                file_path = next((str(directory / f"{key}{ext}") for directory in
+                                  (config_dir() / "sounds", SOUNDS_DIR)
+                                  if (directory / f"{key}{ext}").is_file()), "")
                 if os.path.exists(file_path):
                     try:
                         self.sounds[key] = pygame.mixer.Sound(file_path)
