@@ -2,10 +2,13 @@
 
 import json
 import os
+from pathlib import Path
+
+from paths import config_dir, migrate_legacy_file
 
 from settings import DIFFICULTY_MODIFIERS
 
-CONFIG_FILE = "config.json"
+CONFIG_FILE = config_dir() / "config.json"
 
 # Словари перевода (RU / EN)
 TRANSLATIONS = {
@@ -151,7 +154,8 @@ class ConfigManager:
         self.load_config()
 
     def load_config(self):
-        """Загрузка конфигурации из файла config.json в папке скрипта"""
+        """Загрузка конфигурации из пользовательской папки."""
+        migrate_legacy_file(CONFIG_FILE)
         if os.path.exists(CONFIG_FILE):
             try:
                 with open(CONFIG_FILE, "r", encoding="utf-8") as f:
@@ -174,6 +178,7 @@ class ConfigManager:
                 "difficulty": self.difficulty,
                 "screen_shake": self.screen_shake,
             }
+            Path(CONFIG_FILE).parent.mkdir(parents=True, exist_ok=True)
             with open(CONFIG_FILE, "w", encoding="utf-8") as f:
                 json.dump(data, f, indent=4, ensure_ascii=False)
         except Exception as e:

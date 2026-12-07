@@ -106,7 +106,7 @@ All in `effects.py`, easy to tweak:
 
 ### 🔊 Hybrid Sound System
 - **Procedurally synthesized** sounds for the machine gun, gold pickup, and airstrike (generated on-the-fly with `array`)
-- **External audio support** — drop `.wav` / `.mp3` / `.ogg` files into `sounds/` with names like `sniper.wav`, `explosion.mp3`, `victory.ogg` and they'll be auto-loaded
+- **External audio support** — drop `.wav` / `.mp3` / `.ogg` files into the user configuration `sounds/` folder (or the bundled `sounds/` folder) with names like `sniper.wav`, `explosion.mp3`, `victory.ogg` and they'll be auto-loaded
 - Volume control in settings (0–100% in 25% steps), restored at startup and applied
   once to both generated and external effects
 - Up to eight concurrent effects, with automatic attenuation: active channels
@@ -230,7 +230,7 @@ Wave compositions live in **`wave.py`** — edit `get_wave(n)` to change any wav
 
 Levels live in **`map_data.py`** — edit the `grid` arrays or add a new `LEVEL_DATA` entry.
 
-Custom sounds: drop a file named after the tower/event into `sounds/`. No code changes needed. See `sounds/license.txt` for licensing of bundled assets.
+Custom sounds: drop a file named after the tower/event into the user configuration `sounds/` folder. Files there take precedence over bundled files with the same name and extension. No code changes needed. See `sounds/license.txt` for licensing of bundled assets.
 
 ---
 
@@ -279,3 +279,24 @@ Made with 🔥 and too many `pygame.draw.circle` calls.
 **If you had fun, drop a ⭐**
 
 </div>
+
+## User data and releases
+
+Settings and progress are stored in `botyaraTD/config.json` and
+`botyaraTD/highscores.json` under `%APPDATA%` on Windows,
+`~/Library/Application Support` on macOS, or `$XDG_CONFIG_HOME` (default
+`~/.config`) on Linux. On first use, existing files next to the source or
+executable are copied to this directory if the destination does not exist;
+the originals are left untouched. If old saves were created from another
+working directory, copy them manually to the configuration directory.
+Optional user sounds go in its `sounds` subdirectory. Most effects are
+procedurally generated or optional; no external audio files are required.
+
+The tag workflow runs tests and builds standalone archives for Windows, Linux,
+and Apple Silicon macOS. After merging, create and push a version tag such as
+`v1.0.0` on the desired commit; GitHub Actions publishes a release only after
+all builds and packaged smoke tests succeed. Archives contain the bundled fonts,
+licenses and sounds directory. Run the executable inside the extracted folder;
+keep the entire folder together. macOS builds are unsigned. Python dependencies
+for development and release builds are in `requirements-dev.txt` and
+`requirements-build.txt` respectively.

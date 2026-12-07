@@ -2,10 +2,13 @@
 
 import json
 import os
+from pathlib import Path
+
+from paths import config_dir, migrate_legacy_file
 
 from map_data import LEVEL_DATA
 
-HIGHSCORES_FILE = "highscores.json"
+HIGHSCORES_FILE = config_dir() / "highscores.json"
 
 class HighscoreManager:
     """Управление рекордами для всех уровней кампании"""
@@ -15,6 +18,7 @@ class HighscoreManager:
 
     def load_scores(self):
         """Загрузить рекорды из JSON файла"""
+        migrate_legacy_file(HIGHSCORES_FILE)
         if os.path.exists(HIGHSCORES_FILE):
             try:
                 with open(HIGHSCORES_FILE, "r", encoding="utf-8") as f:
@@ -32,6 +36,7 @@ class HighscoreManager:
     def save_scores(self):
         """Сохранить рекорды в JSON файл"""
         try:
+            Path(HIGHSCORES_FILE).parent.mkdir(parents=True, exist_ok=True)
             with open(HIGHSCORES_FILE, "w", encoding="utf-8") as f:
                 json.dump(self.scores, f, indent=4, ensure_ascii=False)
         except Exception as e:
