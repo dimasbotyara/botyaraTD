@@ -316,6 +316,11 @@ the choice. The tag version is written into the bundle's `Info.plist` as
 
 Notes on the macOS CI jobs: `macos-15-intel` is GitHub's last hosted x86_64
 macOS runner image (announced to be available until August 2027), so that matrix
-entry needs revisiting around then; the Apple Silicon job uses `macos-15`. Python
-dependencies for development and release builds are in `requirements-dev.txt`
-and `requirements-build.txt` respectively.
+entry needs revisiting around then; the Apple Silicon job uses `macos-15`.
+GitHub's hosted arm64 macOS pool is capacity-limited, so that job is occasionally
+cancelled while still queued ("not acquired by Runner of type hosted") — this is
+on GitHub's side and queue time is not covered by `timeout-minutes`. If a tag
+run ends that way, re-run the failed jobs (`gh run rerun <run-id> --failed`) and
+the release is published once all four builds pass. Python dependencies for
+development and release builds are in `requirements-dev.txt` and
+`requirements-build.txt` respectively.
