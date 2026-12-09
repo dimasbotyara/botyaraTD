@@ -8,6 +8,12 @@ on:
 permissions:
   contents: read
 
+# Cancel superseded pull-request runs, but never interrupt a tag build halfway
+# through publishing a release.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
     strategy:
@@ -18,18 +24,53 @@ jobs:
             platform: linux
           - os: windows-latest
             platform: windows
+          # macOS. macos-15-intel is GitHub's last hosted x86_64 macOS image
+          # (announced to run until August 2027), so this needs revisiting then.
+          # It also covers Apple Silicon machines via Rosetta 2.
+          - os: macos-15-intel
+            platform: macos-x64
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
+          cache: pip
+          cache-dependency-path: requirements*.txt
       - run: python -m pip install -r requirements-build.txt
       - run: python -m pytest -q
         env:
           SDL_VIDEODRIVER: dummy
           SDL_AUDIODRIVER: dummy
-      - run: python -m PyInstaller --noconfirm --clean --onedir --name botyaraTD --add-data "assets:assets" --add-data "sounds:sounds" main.py
+      - name: Build (Linux / Windows)
+        if: runner.os != 'macOS'
+        run: >-
+          python -m PyInstaller --noconfirm --clean --onedir --name botyaraTD
+          --add-data "assets:assets" --add-data "sounds:sounds" main.py
+      - name: Build (macOS .app bundle)
+        if: runner.os == 'macOS'
+        env:
+          # Fail the build instead of publishing a bundle with a broken signature.
+          PYINSTALLER_STRICT_BUNDLE_CODESIGN_ERROR: '1'
+        run: >-
+          python -m PyInstaller --noconfirm --clean --onedir --windowed
+          --name botyaraTD
+          --osx-bundle-identifier com.github.dimasbotyara.botyaraTD
+          --add-data "assets:assets" --add-data "sounds:sounds" main.py
+      - name: Stamp release version into Info.plist (macOS tag builds)
+        if: runner.os == 'macOS' && startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          # PyInstaller cannot take a macOS bundle version on the command line,
+          # so patch it after the bundle is generated and re-sign ad-hoc afterwards
+          # (editing Info.plist invalidates the existing signature).
+          app=dist/botyaraTD.app
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${VERSION#v}" "$app/Contents/Info.plist"
+          codesign --force --all-architectures --deep --timestamp -s - "$app"
+          codesign --verify --all-architectures --deep --strict "$app"
       - name: Smoke test packaged application
         shell: bash
         env:
@@ -38,14 +79,31 @@ jobs:
         run: |
           if [[ "$RUNNER_OS" == Windows ]]; then
             ./dist/botyaraTD/botyaraTD.exe --self-test
+          elif [[ "$RUNNER_OS" == macOS ]]; then
+            ./dist/botyaraTD.app/Contents/MacOS/botyaraTD --self-test
           else
             ./dist/botyaraTD/botyaraTD --self-test
           fi
-      - name: Archive
+      - name: Archive (Linux / Windows)
+        if: runner.os != 'macOS'
         shell: bash
         run: |
           python -c "import shutil; shutil.make_archive('botyaraTD-${{ matrix.platform }}', 'zip', 'dist', 'botyaraTD')"
-      - uses: actions/upload-artifact@v4
+      - name: Archive (macOS .app bundle)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          # ditto keeps symlinks and extended attributes, so the code signature
+          # survives unzipping; generic zip tools tend to break .app bundles.
+          ditto -c -k --sequesterRsrc --keepParent dist/botyaraTD.app "botyaraTD-${{ matrix.platform }}.zip"
+          # Verify the archive users actually download, not just the build output.
+          rm -rf "$RUNNER_TEMP/unpacked"
+          ditto -x -k "botyaraTD-${{ matrix.platform }}.zip" "$RUNNER_TEMP/unpacked"
+          app="$RUNNER_TEMP/unpacked/botyaraTD.app"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist"
+          codesign --verify --all-architectures --deep --strict "$app"
+          SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy "$app/Contents/MacOS/botyaraTD" --self-test
+      - uses: actions/upload-artifact@v7
         with:
           name: botyaraTD-${{ matrix.platform }}
           path: botyaraTD-${{ matrix.platform }}.zip
@@ -54,10 +112,11 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: artifacts
           merge-multiple: true
