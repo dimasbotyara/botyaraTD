@@ -293,34 +293,29 @@ Optional user sounds go in its `sounds` subdirectory. Most effects are
 procedurally generated or optional; no external audio files are required.
 
 The tag workflow runs tests and builds standalone archives for Windows, Linux and
-both macOS architectures. After merging, create and push a version tag such as
-`v1.0.0` on the desired commit; GitHub Actions publishes a release only after
-all builds and packaged smoke tests succeed. Every push to a pull request runs
-the same build matrix (without publishing) so breakage shows up before release.
+macOS. After merging, create and push a version tag such as `v1.0.0` on the
+desired commit; GitHub Actions publishes a release only after all builds and
+packaged smoke tests succeed. Every push to a pull request runs the same build
+matrix (without publishing) so breakage shows up before release.
 
 | Archive | Platform | How to run |
 |---------|----------|------------|
 | `botyaraTD-windows.zip` | Windows 10/11, x64 | Extract and run `botyaraTD\botyaraTD.exe` |
 | `botyaraTD-linux.zip` | Linux, x64 | Extract and run `botyaraTD/botyaraTD` |
-| `botyaraTD-macos-arm64.zip` | macOS on Apple Silicon | Extract and open `botyaraTD.app` |
-| `botyaraTD-macos-x64.zip` | macOS on Intel | Extract and open `botyaraTD.app` |
+| `botyaraTD-macos-x64.zip` | macOS, Intel and Apple Silicon | Extract and open `botyaraTD.app` |
 
 Windows and Linux archives contain the bundled fonts, licenses and sounds
 directory; run the executable inside the extracted folder and keep the entire
-folder together. The macOS archives ship a `.app` bundle that is self-contained:
-drag it to `/Applications` if you like. It is signed ad-hoc (not notarized), so
-the first launch needs **right-click → Open** (or *System Settings → Privacy &
+folder together. The macOS archive ships a `.app` bundle that is self-contained:
+drag it to `/Applications` if you like. It is built for Intel (`x86_64`) and runs
+on Apple Silicon through Rosetta 2, so Macs without it will offer to install
+Rosetta on first launch. The bundle is signed ad-hoc (not notarized), so the
+first launch needs **right-click → Open** (or *System Settings → Privacy &
 Security → Open Anyway*) instead of a double-click; after that macOS remembers
 the choice. The tag version is written into the bundle's `Info.plist` as
 `CFBundleShortVersionString`.
 
-Notes on the macOS CI jobs: `macos-15-intel` is GitHub's last hosted x86_64
-macOS runner image (announced to be available until August 2027), so that matrix
-entry needs revisiting around then; the Apple Silicon job uses `macos-15`.
-GitHub's hosted arm64 macOS pool is capacity-limited, so that job is occasionally
-cancelled while still queued ("not acquired by Runner of type hosted") — this is
-on GitHub's side and queue time is not covered by `timeout-minutes`. If a tag
-run ends that way, re-run the failed jobs (`gh run rerun <run-id> --failed`) and
-the release is published once all four builds pass. Python dependencies for
-development and release builds are in `requirements-dev.txt` and
-`requirements-build.txt` respectively.
+Notes on the macOS CI job: `macos-15-intel` is GitHub's last hosted x86_64 macOS
+runner image (announced to be available until August 2027), so that matrix entry
+needs revisiting around then. Python dependencies for development and release
+builds are in `requirements-dev.txt` and `requirements-build.txt` respectively.

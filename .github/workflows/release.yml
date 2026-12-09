@@ -24,11 +24,9 @@ jobs:
             platform: linux
           - os: windows-latest
             platform: windows
-          # Apple Silicon.
-          - os: macos-15
-            platform: macos-arm64
-          # Intel. macos-15-intel is GitHub's last hosted x86_64 macOS image
+          # macOS. macos-15-intel is GitHub's last hosted x86_64 macOS image
           # (announced to run until August 2027), so this needs revisiting then.
+          # It also covers Apple Silicon machines via Rosetta 2.
           - os: macos-15-intel
             platform: macos-x64
     runs-on: ${{ matrix.os }}
