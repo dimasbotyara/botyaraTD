@@ -91,7 +91,8 @@ SOUND_POOLS = {
     "place": _impact_range("impactWood_medium") + _impact_range("impactPlank_medium")
              + _impact_range("footstep_wood"),
     "sell": _impact_range("impactMining") + _impact_range("impactTin_medium"),
-    "upgrade": _digital_range("powerUp", 12),
+    "upgrade": _digital("powerUp4.ogg", "powerUp5.ogg", "powerUp6.ogg",
+                        "powerUp7.ogg", "powerUp8.ogg", "powerUp9.ogg"),
     "wave_start": _digital("highUp.ogg") + _digital_range("pepSound", 5)
                   + _digital_range("phaseJump", 5),
     "wave_cleared": _digital("powerUp2.ogg", "powerUp4.ogg", "powerUp6.ogg",

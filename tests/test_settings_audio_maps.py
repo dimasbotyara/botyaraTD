@@ -6,6 +6,7 @@ import pytest
 
 import config
 import highscores
+import main
 import sound
 from config import ConfigManager, config_manager, t
 from effects import EffectsManager
@@ -272,3 +273,31 @@ def test_new_maps_render_and_carousel_wraps(game, monkeypatch, language):
     game.level_select_menu.prev_level()
     assert game.level_select_menu.selected_level == len(LEVEL_DATA) - 1
     game.main_menu.draw(game.screen)
+
+
+def test_tower_select_plays_its_own_sound_and_toggles(game, monkeypatch):
+    played = []
+    monkeypatch.setattr(main, "sound_manager", Mock(play=played.append))
+    for tower_type in main.TOWER_STATS:
+        game.select_tower_type(tower_type)
+        assert game.selected_tower_type == tower_type
+        game.select_tower_type(tower_type)  # Повторный клик снимает выбор.
+        assert game.selected_tower_type is None
+    assert played == list(main.TOWER_STATS.keys())
+    assert "click" not in played
+
+
+def test_tower_button_click_plays_tower_sound(game, monkeypatch):
+    played = []
+    monkeypatch.setattr(main, "sound_manager", Mock(play=played.append))
+    button = game.sidebar.tower_buttons[0]
+    game.gold = 10_000
+    game.sidebar.update(button.rect.center, game.gold)
+    game.handle_game_click(button.rect.center, 1)
+    assert game.selected_tower_type == button.tower_type
+    assert played == [button.tower_type]
+
+
+def test_upgrade_pool_uses_only_powerup4_to_9():
+    names = [name for _pack, name in sound.SOUND_POOLS["upgrade"]]
+    assert sorted(names) == [f"powerUp{i}.ogg" for i in range(4, 10)]
