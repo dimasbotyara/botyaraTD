@@ -80,7 +80,7 @@ class Tower:
         self.level += 1
         self.total_spent += cost
         self._load_stats()
-        sound_manager.play("gold")
+        sound_manager.play("upgrade")
         return True
 
     def get_sell_price(self):

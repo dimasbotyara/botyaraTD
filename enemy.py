@@ -6,6 +6,7 @@ import random
 from settings import (
     ENEMY_COLORS, ENEMY_STATS, FPS, HP_BG, HP_GREEN, HP_RED, HP_YELLOW,
 )
+from sound import sound_manager
 
 
 class Enemy:
@@ -113,6 +114,7 @@ class Enemy:
             else:
                 damage -= self.shield_hp
                 self.shield_hp = 0
+                sound_manager.play("shield_break")
 
         self.hp -= damage
         if self.hp <= 0:
