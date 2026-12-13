@@ -308,8 +308,8 @@ Settings and progress are stored in `botyaraTD/config.json` and
 executable are copied to this directory if the destination does not exist;
 the originals are left untouched. If old saves were created from another
 working directory, copy them manually to the configuration directory.
-Optional user sounds go in its `sounds` subdirectory. Most effects are
-procedurally generated or optional; no external audio files are required.
+Sounds are bundled (CC0 Kenney packs in `assets/sounds/`); user overrides can
+be dropped into its `sounds` subdirectory.
 
 The tag workflow runs tests and builds standalone archives for Windows, Linux and
 macOS. After merging, create and push a version tag such as `v1.0.0` on the
