@@ -90,8 +90,9 @@ class TowerButton:
         self.affordable = gold >= self.stats["levels"][0]["cost"]
 
     def is_clicked(self, mouse_pos, mouse_click):
+        # Звук выбора играет вызывающий код (Game.select_tower_type), чтобы
+        # клик и клавиши 1-8 звучали одинаково и не прерывались повторно.
         if self.hovered and mouse_click and self.affordable:
-            sound_manager.play("click")
             return True
         return False
 

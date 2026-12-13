@@ -105,10 +105,12 @@ All in `effects.py`, easy to tweak:
 - ✨ **Pulsing UI elements**, tower recoil, muzzle flashes
 
 ### 🔊 Hybrid Sound System
-- **Bundled Kenney packs** (`assets/sounds/`): Digital Audio (62 files, fully used)
+- **Bundled Kenney packs** (`assets/sounds/`): Digital Audio (61 of 62 files)
   and Impact Sounds (110 of 130 files — footsteps for carpet/concrete/grass/snow
   are unused, since TD has no walking). Every tower and event plays a random
-  variant from its pool, so shots don't sound identical
+  variant from its pool, so shots don't sound identical. Selecting a tower in
+  the sidebar (click or keys 1–8) plays that tower's own sound, and upgrading
+  always uses one of `powerUp4–9`
 - **Procedurally synthesized** fallback for the gold pickup (Kenney has no coin
   sound, and `powerUp` files are too long for frequent kills) and as a safety
   net if the bundled assets are missing
@@ -152,7 +154,8 @@ no system-font installation is required. Emoji use the surrounding text color.
 - 🔒 **Lock screen** for unplayed levels
 - 🎥 **In-world tower menu** — click any placed tower to upgrade or sell
 - ⏩ **Game speed toggle** (×1 / ×3)
-- ⌨️ **Full keyboard support** — 1-8 for towers, Q/W/E abilities, ESC pause
+- ⌨️ **Full keyboard support** — 1-8 for towers, Q/W/E abilities, ESC pause;
+  Ctrl+C quits cleanly from a terminal with no traceback
 - 🪟 **F9 hides window** (Windows via `ctypes`, Linux via `pygame.iconify`)
 - 🖱️ **Right-click to deselect** towers
 

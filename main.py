@@ -218,6 +218,20 @@ class Game:
             except Exception:
                 pass
 
+    def select_tower_type(self, tower_type):
+        """Выбор башни в панели: повторный выбор снимает его.
+
+        Звук выбора — собственный звук башни (как её выстрел), а не общий клик.
+        """
+        if self.selected_tower_type == tower_type:
+            self.selected_tower_type = None
+        else:
+            self.selected_tower_type = tower_type
+            sound_manager.play(tower_type)
+        self.selected_placed_tower = None
+        self.sidebar.selected_tower_type = self.selected_tower_type
+        self.sidebar.selected_placed_tower = None
+
     def start_wave(self):
         if self.wave_active or self.wave_num >= MAX_WAVES:
             return
@@ -486,14 +500,8 @@ class Game:
 
         if mx >= GAME_WIDTH:
             for btn in self.sidebar.tower_buttons:
-                if btn.is_clicked(mouse_pos, True):
-                    if self.selected_tower_type == btn.tower_type:
-                        self.selected_tower_type = None
-                    else:
-                        self.selected_tower_type = btn.tower_type
-                    self.selected_placed_tower = None
-                    self.sidebar.selected_tower_type = self.selected_tower_type
-                    self.sidebar.selected_placed_tower = None
+                if btn.rect.collidepoint(mouse_pos) and btn.affordable:
+                    self.select_tower_type(btn.tower_type)
                     return
 
             if self.sidebar.ability_airstrike.rect.collidepoint(mouse_pos):
@@ -626,163 +634,159 @@ class Game:
                           self.wave_active, self.selected_placed_tower, self.game_speed, cooldowns)
 
     def run(self):
-        while self.running:
-            dt_ms = self.clock.tick(FPS)
-            mouse_pos = pygame.mouse.get_pos()
-            mouse_click = False
-            mouse_button = 0
+        try:
+            while self.running:
+                dt_ms = self.clock.tick(FPS)
+                mouse_pos = pygame.mouse.get_pos()
+                mouse_click = False
+                mouse_button = 0
 
-            for event in pygame.event.get():
-                if event.type == pygame.QUIT:
-                    self.running = False
+                for event in pygame.event.get():
+                    if event.type == pygame.QUIT:
+                        self.running = False
 
-                elif event.type == pygame.KEYDOWN:
-                    if event.key == HIDE_KEY:
-                        self.hide_window()
-                        continue
+                    elif event.type == pygame.KEYDOWN:
+                        if event.key == HIDE_KEY:
+                            self.hide_window()
+                            continue
 
-                    if self.state == "menu":
-                        pass
+                        if self.state == "menu":
+                            pass
 
-                    elif self.state == "level_select":
-                        if event.key in (pygame.K_LEFT, pygame.K_a):
+                        elif self.state == "level_select":
+                            if event.key in (pygame.K_LEFT, pygame.K_a):
+                                self.level_select_menu.prev_level()
+                            elif event.key in (pygame.K_RIGHT, pygame.K_d):
+                                self.level_select_menu.next_level()
+                            elif event.key in (pygame.K_RETURN, pygame.K_SPACE):
+                                if highscore_manager.is_level_unlocked(self.level_select_menu.selected_level):
+                                    self.current_level = self.level_select_menu.selected_level
+                                    self.reset_game()
+                                    self.state = "playing"
+                            elif event.key == pygame.K_ESCAPE:
+                                self.state = "menu"
+
+                        elif self.state == "settings":
+                            if event.key == pygame.K_ESCAPE:
+                                self.state = "menu"
+
+                        elif self.state == "playing":
+                            if event.key == PAUSE_KEY:
+                                self.state = "paused"
+
+                            if event.key == pygame.K_q:
+                                self.trigger_ability("airstrike")
+                            elif event.key == pygame.K_w:
+                                self.trigger_ability("freeze")
+                            elif event.key == pygame.K_e:
+                                self.trigger_ability("gold")
+
+                            tower_types = list(TOWER_STATS.keys())
+                            for i in range(8):
+                                if event.key == pygame.K_1 + i and i < len(tower_types):
+                                    self.select_tower_type(tower_types[i])
+
+                            if event.key == pygame.K_SPACE:
+                                if not self.wave_active:
+                                    self.start_wave()
+
+                        elif self.state == "paused":
+                            if event.key == PAUSE_KEY:
+                                self.state = "playing"
+
+                    elif event.type == pygame.MOUSEBUTTONDOWN:
+                        mouse_click = True
+                        mouse_button = event.button
+
+                if self.state == "menu":
+                    self.main_menu.update(mouse_pos)
+                    if mouse_click and mouse_button == 1:
+                        if self.main_menu.play_btn.is_clicked(mouse_pos, True):
+                            self.state = "level_select"
+                        elif self.main_menu.settings_btn.is_clicked(mouse_pos, True):
+                            self.state = "settings"
+                        elif self.main_menu.quit_btn.is_clicked(mouse_pos, True):
+                            self.running = False
+
+                elif self.state == "level_select":
+                    self.level_select_menu.update(mouse_pos)
+                    if mouse_click and mouse_button == 1:
+                        if self.level_select_menu.left_btn.is_clicked(mouse_pos, True):
                             self.level_select_menu.prev_level()
-                        elif event.key in (pygame.K_RIGHT, pygame.K_d):
+                        elif self.level_select_menu.right_btn.is_clicked(mouse_pos, True):
                             self.level_select_menu.next_level()
-                        elif event.key in (pygame.K_RETURN, pygame.K_SPACE):
+                        elif self.level_select_menu.play_btn.is_clicked(mouse_pos, True):
                             if highscore_manager.is_level_unlocked(self.level_select_menu.selected_level):
                                 self.current_level = self.level_select_menu.selected_level
                                 self.reset_game()
                                 self.state = "playing"
-                        elif event.key == pygame.K_ESCAPE:
+                        elif self.level_select_menu.back_btn.is_clicked(mouse_pos, True):
                             self.state = "menu"
 
-                    elif self.state == "settings":
-                        if event.key == pygame.K_ESCAPE:
+                elif self.state == "settings":
+                    self.settings_menu.update(mouse_pos)
+                    if mouse_click and mouse_button == 1:
+                        if self.settings_menu.lang_btn.is_clicked(mouse_pos, True):
+                            self.settings_menu.toggle_language()
+                        elif self.settings_menu.vol_btn.is_clicked(mouse_pos, True):
+                            self.settings_menu.toggle_volume()
+                        elif self.settings_menu.diff_btn.is_clicked(mouse_pos, True):
+                            self.settings_menu.toggle_difficulty()
+                        elif self.settings_menu.shake_btn.is_clicked(mouse_pos, True):
+                            self.settings_menu.toggle_screen_shake()
+                        elif self.settings_menu.back_btn.is_clicked(mouse_pos, True):
                             self.state = "menu"
 
-                    elif self.state == "playing":
-                        if event.key == PAUSE_KEY:
-                            self.state = "paused"
+                elif self.state == "playing":
+                    self.hover_cell = self.get_cell_at_mouse(mouse_pos)
+                    self.sidebar.update(mouse_pos, self.gold)
+                    if self.selected_placed_tower:
+                        self.in_world_menu.update(mouse_pos, self.selected_placed_tower)
 
-                        if event.key == pygame.K_q:
-                            self.trigger_ability("airstrike")
-                        elif event.key == pygame.K_w:
-                            self.trigger_ability("freeze")
-                        elif event.key == pygame.K_e:
-                            self.trigger_ability("gold")
+                    if mouse_click:
+                        self.handle_game_click(mouse_pos, mouse_button)
 
-                        tower_types = list(TOWER_STATS.keys())
-                        for i in range(8):
-                            if event.key == pygame.K_1 + i and i < len(tower_types):
-                                t_type = tower_types[i]
-                                if self.selected_tower_type == t_type:
-                                    self.selected_tower_type = None
-                                else:
-                                    self.selected_tower_type = t_type
-                                self.selected_placed_tower = None
-                                self.sidebar.selected_tower_type = self.selected_tower_type
-                                self.sidebar.selected_placed_tower = None
+                    self.update_game(dt_ms)
 
-                        if event.key == pygame.K_SPACE:
-                            if not self.wave_active:
-                                self.start_wave()
-
-                    elif self.state == "paused":
-                        if event.key == PAUSE_KEY:
+                elif self.state == "paused":
+                    self.pause_menu.update(mouse_pos)
+                    if mouse_click and mouse_button == 1:
+                        if self.pause_menu.resume_btn.is_clicked(mouse_pos, True):
                             self.state = "playing"
+                        elif self.pause_menu.menu_btn.is_clicked(mouse_pos, True):
+                            self.state = "menu"
 
-                elif event.type == pygame.MOUSEBUTTONDOWN:
-                    mouse_click = True
-                    mouse_button = event.button
+                elif self.state == "game_over":
+                    self.game_over_screen.update(mouse_pos)
+                    if mouse_click and mouse_button == 1:
+                        if self.game_over_screen.menu_btn.is_clicked(mouse_pos, True):
+                            self.state = "menu"
 
-            if self.state == "menu":
-                self.main_menu.update(mouse_pos)
-                if mouse_click and mouse_button == 1:
-                    if self.main_menu.play_btn.is_clicked(mouse_pos, True):
-                        self.state = "level_select"
-                    elif self.main_menu.settings_btn.is_clicked(mouse_pos, True):
-                        self.state = "settings"
-                    elif self.main_menu.quit_btn.is_clicked(mouse_pos, True):
-                        self.running = False
+                if self.state == "menu":
+                    self.main_menu.draw(self.screen)
 
-            elif self.state == "level_select":
-                self.level_select_menu.update(mouse_pos)
-                if mouse_click and mouse_button == 1:
-                    if self.level_select_menu.left_btn.is_clicked(mouse_pos, True):
-                        self.level_select_menu.prev_level()
-                    elif self.level_select_menu.right_btn.is_clicked(mouse_pos, True):
-                        self.level_select_menu.next_level()
-                    elif self.level_select_menu.play_btn.is_clicked(mouse_pos, True):
-                        if highscore_manager.is_level_unlocked(self.level_select_menu.selected_level):
-                            self.current_level = self.level_select_menu.selected_level
-                            self.reset_game()
-                            self.state = "playing"
-                    elif self.level_select_menu.back_btn.is_clicked(mouse_pos, True):
-                        self.state = "menu"
+                elif self.state == "level_select":
+                    self.level_select_menu.draw(self.screen)
 
-            elif self.state == "settings":
-                self.settings_menu.update(mouse_pos)
-                if mouse_click and mouse_button == 1:
-                    if self.settings_menu.lang_btn.is_clicked(mouse_pos, True):
-                        self.settings_menu.toggle_language()
-                    elif self.settings_menu.vol_btn.is_clicked(mouse_pos, True):
-                        self.settings_menu.toggle_volume()
-                    elif self.settings_menu.diff_btn.is_clicked(mouse_pos, True):
-                        self.settings_menu.toggle_difficulty()
-                    elif self.settings_menu.shake_btn.is_clicked(mouse_pos, True):
-                        self.settings_menu.toggle_screen_shake()
-                    elif self.settings_menu.back_btn.is_clicked(mouse_pos, True):
-                        self.state = "menu"
+                elif self.state == "settings":
+                    self.settings_menu.draw(self.screen)
 
-            elif self.state == "playing":
-                self.hover_cell = self.get_cell_at_mouse(mouse_pos)
-                self.sidebar.update(mouse_pos, self.gold)
-                if self.selected_placed_tower:
-                    self.in_world_menu.update(mouse_pos, self.selected_placed_tower)
+                elif self.state == "playing":
+                    self.draw_game()
 
-                if mouse_click:
-                    self.handle_game_click(mouse_pos, mouse_button)
+                elif self.state == "paused":
+                    self.draw_game()
+                    self.pause_menu.draw(self.screen)
 
-                self.update_game(dt_ms)
+                elif self.state == "game_over":
+                    self.draw_game()
+                    self.game_over_screen.draw(self.screen, self.game_won, self.wave_num, self.kills)
 
-            elif self.state == "paused":
-                self.pause_menu.update(mouse_pos)
-                if mouse_click and mouse_button == 1:
-                    if self.pause_menu.resume_btn.is_clicked(mouse_pos, True):
-                        self.state = "playing"
-                    elif self.pause_menu.menu_btn.is_clicked(mouse_pos, True):
-                        self.state = "menu"
+                sound_manager.update()
+                pygame.display.flip()
 
-            elif self.state == "game_over":
-                self.game_over_screen.update(mouse_pos)
-                if mouse_click and mouse_button == 1:
-                    if self.game_over_screen.menu_btn.is_clicked(mouse_pos, True):
-                        self.state = "menu"
-
-            if self.state == "menu":
-                self.main_menu.draw(self.screen)
-
-            elif self.state == "level_select":
-                self.level_select_menu.draw(self.screen)
-
-            elif self.state == "settings":
-                self.settings_menu.draw(self.screen)
-
-            elif self.state == "playing":
-                self.draw_game()
-
-            elif self.state == "paused":
-                self.draw_game()
-                self.pause_menu.draw(self.screen)
-
-            elif self.state == "game_over":
-                self.draw_game()
-                self.game_over_screen.draw(self.screen, self.game_won, self.wave_num, self.kills)
-
-            sound_manager.update()
-            pygame.display.flip()
-
+        except KeyboardInterrupt:
+            pass  # Ctrl+C — тихий выход без трейсбека
         pygame.quit()
         sys.exit()
 
@@ -803,5 +807,9 @@ if __name__ == "__main__":
         pygame.quit()
         print("Self-test passed")
     else:
-        game = Game()
-        game.run()
+        try:
+            game = Game()
+            game.run()
+        except KeyboardInterrupt:
+            pass  # Ctrl+C — тихий выход без трейсбека
+            pygame.quit()
