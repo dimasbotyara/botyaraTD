@@ -105,16 +105,31 @@ All in `effects.py`, easy to tweak:
 - ✨ **Pulsing UI elements**, tower recoil, muzzle flashes
 
 ### 🔊 Hybrid Sound System
-- **Procedurally synthesized** sounds for the machine gun, gold pickup, and airstrike (generated on-the-fly with `array`)
-- **External audio support** — drop `.wav` / `.mp3` / `.ogg` files into the user configuration `sounds/` folder (or the bundled `sounds/` folder) with names like `sniper.wav`, `explosion.mp3`, `victory.ogg` and they'll be auto-loaded
+- **Bundled Kenney packs** (`assets/sounds/`): Digital Audio (62 files, fully used)
+  and Impact Sounds (110 of 130 files — footsteps for carpet/concrete/grass/snow
+  are unused, since TD has no walking). Every tower and event plays a random
+  variant from its pool, so shots don't sound identical
+- **Procedurally synthesized** fallback for the gold pickup (Kenney has no coin
+  sound, and `powerUp` files are too long for frequent kills) and as a safety
+  net if the bundled assets are missing
+- **External audio support** — drop `.wav` / `.mp3` / `.ogg` files into the user configuration `sounds/` folder (or the bundled `sounds/` folder) with names like `sniper.wav`, `explosion.mp3`, `victory.ogg` and they'll override the bundled pool for that key
+- Mixer runs at **44100 Hz stereo** (Kenney's native format): at 22050 Hz SDL
+  fails to decode 26 stereo Impact files (`get_length() == 0`, silent)
+- **Volume is measured, not guessed**: Kenney peaks average ~0.89–0.90 (near
+  full scale), so each file's peak is measured at load and attenuated to a
+  `TARGET_PEAK` of 0.6 (no boosting of quiet files). At the default 50% master
+  volume a single explosion peaks at ~0.30, a machine-gun shot at ~0.17; even
+  at 100% the peak never exceeds 0.6. Frequent sounds (machine gun, hit, laser)
+  are additionally quieter via per-key gains
 - Volume control in settings (0–100% in 25% steps), restored at startup and applied
   once to both generated and external effects
-- Up to eight concurrent effects, with automatic attenuation: active channels
+- Up to twelve concurrent effects, with automatic attenuation: active channels
   share the master-volume budget rather than all playing at full volume
 - Repeated effects are rate-limited in **real milliseconds**, not simulation
-  ticks (machine gun: 60 ms; gold: 100 ms). At ×3 this prevents rapid-fire sound
+  ticks (machine gun: 60 ms; gold: 100 ms; laser: 400 ms — its files are ~1 s
+  long). At ×3 this prevents rapid-fire sound
   pileups; excess sounds are skipped without interrupting already playing ones.
-- Missing or unreadable external sounds are listed in one startup warning; the
+- Missing or unreadable sounds are listed in one startup warning; the
   game stays playable with those effects silent.
 
 ### 🌍 Bilingual (RU / EN)
@@ -199,9 +214,10 @@ botyaraTD/
 ├── ui.py                # All menus, sidebar, level select, in-world menus
 ├── fonts.py             # Cached text fonts with emoji fallback
 ├── assets/fonts/        # Offline Noto fonts, licenses, and source links
+├── assets/sounds/       # Bundled Kenney Digital Audio + Impact Sounds (CC0)
 ├── tests/               # Headless regression tests
 ├── icons.py             # Vector icons (bomb, ice, gold, trophy, lock, star)
-├── sound.py             # Procedural + external sound manager
+├── sound.py             # Kenney pools + procedural fallback + external sounds
 ├── config.py            # Settings persistence (RU/EN translations)
 ├── highscores.py        # Progress & record persistence
 ├── run.sh / .bat / .ps1 # Convenience launch scripts
@@ -230,7 +246,7 @@ Wave compositions live in **`wave.py`** — edit `get_wave(n)` to change any wav
 
 Levels live in **`map_data.py`** — edit the `grid` arrays or add a new `LEVEL_DATA` entry.
 
-Custom sounds: drop a file named after the tower/event into the user configuration `sounds/` folder. Files there take precedence over bundled files with the same name and extension. No code changes needed. See `sounds/license.txt` for licensing of bundled assets.
+Custom sounds: drop a file named after the tower/event into the user configuration `sounds/` folder. Files there take precedence over the bundled Kenney pool for that key. No code changes needed. See `sounds/license.txt` and the `License.txt` files in `assets/sounds/` for licensing of bundled assets.
 
 ---
 

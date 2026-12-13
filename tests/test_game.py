@@ -188,8 +188,24 @@ def test_floating_text_draws_requested_icon(monkeypatch):
     draw_icon.assert_called_once()
 
 
-def test_missing_sounds_are_logged_once_not_on_play(tmp_path, monkeypatch, caplog):
+def test_bundled_kenney_sounds_load_without_external_files(tmp_path, monkeypatch, caplog):
+    # Пустая папка sounds/ — bundled Kenney-пулы всё равно загружаются.
     monkeypatch.setattr(sound, "SOUNDS_DIR", tmp_path)
+    manager = sound.SoundManager()
+    warnings = [record for record in caplog.records if record.name == "sound"]
+    assert warnings == []
+    for key in sound.ALL_SOUND_KEYS:
+        assert manager.sounds[key] is not None
+        assert manager._pools[key]
+    for _ in range(5):
+        manager.play("sniper")
+    assert [record for record in caplog.records if record.name == "sound"] == []
+
+
+def test_missing_kenney_assets_are_logged_once_not_on_play(tmp_path, monkeypatch, caplog):
+    monkeypatch.setattr(sound, "SOUNDS_DIR", tmp_path)
+    monkeypatch.setattr(sound, "KENNEY_DIGITAL_DIR", tmp_path / "digital")
+    monkeypatch.setattr(sound, "KENNEY_IMPACT_DIR", tmp_path / "impact")
     manager = sound.SoundManager()
     warnings = [record for record in caplog.records if record.name == "sound"]
     assert len(warnings) == 1
@@ -213,7 +229,7 @@ def test_external_sound_still_loads(tmp_path, monkeypatch, caplog):
     manager = sound.SoundManager()
     manager.play("sniper")
     channel.play.assert_called_once_with(external)
-    assert "sniper" not in caplog.records[-1].message
+    assert all("sniper" not in record.message for record in caplog.records)
 
 
 def test_final_wave_stops_simulation_after_game_over(game, monkeypatch):

@@ -96,11 +96,39 @@ def test_overlap_volume_budget_and_recovery(audio):
         audio.play(name)
     active = [channel for channel in audio.channels if channel.busy]
     assert len(active) == 3
-    assert sum(channel.volume for channel in active) == pytest.approx(audio.volume)
+    # Каждый канал дополнительно приглушён под свой звук: сумма <= master.
+    assert sum(channel.volume for channel in active) <= audio.volume + 1e-9
+    # Airstrike имеет gain 1.0, поэтому его доля — ровно volume / 3.
     assert active[-1].played[0][1] == pytest.approx(audio.volume / 3)
     active[0].busy = active[1].busy = False
     audio.update()
     assert active[2].volume == pytest.approx(audio.volume)
+
+
+def test_kenney_pools_cover_all_towers_and_events():
+    # Каждый ключ игры имеет непустой пул вариантов.
+    for key in sound.ALL_SOUND_KEYS:
+        assert sound.SOUND_POOLS.get(key) or key == "gold"
+    for tower in ("machinegun", "sniper", "freeze", "cannon",
+                  "laser", "poison", "tesla", "missile"):
+        assert len(sound.SOUND_POOLS[tower]) >= 5
+    # Лазерные файлы длинные (~1 с) — троттл заметно длиннее пулемёта.
+    assert sound.SoundManager.REPEAT_INTERVAL_MS["laser"] >= 300
+    assert sound.SoundManager.REPEAT_INTERVAL_MS["machinegun"] == 60
+
+
+def test_bundled_sounds_respect_peak_ceiling():
+    # Эффективный пик (peak * gain * master) не превышает TARGET_PEAK.
+    import struct
+    manager = sound.SoundManager()
+    for key, pool in manager._pools.items():
+        for effect, gain in pool:
+            raw = effect.get_raw()
+            n = len(raw) // 2
+            samples = struct.unpack(f"<{n}h", bytes(raw[: n * 2]))
+            peak = max(abs(v) for v in samples) / 32767 if samples else 0
+            assert peak * gain <= sound.TARGET_PEAK + 1e-9
+            assert 0 < gain <= 1.0
 
 
 def test_repeated_sounds_use_real_time_and_do_not_stack_at_x3(audio, monkeypatch):

@@ -4,3 +4,4 @@ Taser.mp3 by Elsje_ -- https://freesound.org/s/655788/ -- License: Attribution N
 garyq's_laser_ray_zap_singleshot by Artninja -- https://freesound.org/s/739663/ -- License: Attribution 4.0
 Magic Ice Impact Skill Spell by EminYILDIRIM -- https://freesound.org/s/550267/ -- License: Attribution 4.0
 SniperShot.wav by EMSIarma -- https://freesound.org/s/108852/ -- License: Attribution NonCommercial 4.0
+Bundled in-game effects: Kenney Digital Audio and Impact Sounds (CC0) -- https://kenney.nl/assets/digital-audio and https://kenney.nl/assets/impact-sounds -- see assets/sounds/kenney_digital-audio/License.txt and assets/sounds/kenney_impact-sounds/License.txt

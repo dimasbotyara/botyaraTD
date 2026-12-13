@@ -226,7 +226,7 @@ class Game:
         self.wave_queue = get_wave(self.wave_num)
         self.wave_active = True
         self.spawn_timer = 0
-        sound_manager.play("click")
+        sound_manager.play("wave_start")
 
         modifiers = DIFFICULTY_MODIFIERS[config_manager.difficulty]
         if self.wave_queue:
@@ -242,6 +242,8 @@ class Game:
         enemy.max_hp *= modifiers["hp"]
         enemy.reward = int(enemy.reward * modifiers["reward"])
         self.enemies.append(enemy)
+        if enemy_type in ("boss", "mega_boss"):
+            sound_manager.play("boss")
 
     def trigger_ability(self, ability_name):
         # Не даём тратить способности или получать бесплатное золото между волнами.
@@ -259,6 +261,8 @@ class Game:
                 for enemy in self.enemies:
                     enemy.take_damage(350)
                 self.effects.add_floating_text(GAME_WIDTH//2, 100, t("airstrike_used"), (255, 100, 50), 34, 80, icon="airstrike")
+            else:
+                sound_manager.play("error")
 
         elif ability_name == "freeze":
             if self.cd_freeze <= 0 and self.gold >= 50:
@@ -269,30 +273,37 @@ class Game:
                     enemy.apply_slow(0.85, 5 * FPS)
                     self.effects.add_freeze_effect(enemy.x, enemy.y)
                 self.effects.add_floating_text(GAME_WIDTH//2, 100, t("freeze_used"), (100, 200, 255), 34, 80, icon="freeze")
+            else:
+                sound_manager.play("error")
 
         elif ability_name == "gold":
             if self.cd_gold <= 0:
                 self.cd_gold = self.max_cd_gold
                 self.gold += 150
-                sound_manager.play("gold")
+                sound_manager.play("upgrade")
                 self.effects.add_gold_text(GAME_WIDTH//2, 100, 150)
                 self.effects.add_floating_text(GAME_WIDTH//2, 130, t("gold_used"), (255, 215, 0), 34, 80, icon="gold")
+            else:
+                sound_manager.play("error")
 
     def place_tower(self, col, row, tower_type):
         cost = TOWER_STATS[tower_type]["levels"][0]["cost"]
         if self.gold < cost:
+            sound_manager.play("error")
             return False
         if not is_buildable(col, row, self.current_level):
+            sound_manager.play("error")
             return False
 
         for placed_tower in self.towers:
             if placed_tower.col == col and placed_tower.row == row:
+                sound_manager.play("error")
                 return False
 
         tower = Tower(col, row, tower_type)
         self.towers.append(tower)
         self.gold -= cost
-        sound_manager.play("click")
+        sound_manager.play("place")
 
         self.selected_placed_tower = tower
         self.sidebar.selected_placed_tower = tower
@@ -307,7 +318,7 @@ class Game:
     def sell_tower(self, tower):
         sell_price = tower.get_sell_price()
         self.gold += sell_price
-        sound_manager.play("gold")
+        sound_manager.play("sell")
 
         px, py = tower.x, tower.y
         self.effects.add_gold_text(px, py - 20, sell_price)
@@ -320,6 +331,7 @@ class Game:
     def upgrade_tower(self, tower):
         cost = tower.get_upgrade_cost()
         if cost is None or self.gold < cost:
+            sound_manager.play("error")
             return False
 
         self.gold -= cost
@@ -363,7 +375,7 @@ class Game:
             modifiers = DIFFICULTY_MODIFIERS[config_manager.difficulty]
             wave_bonus = int(wave_bonus * modifiers["wave_bonus"])
             self.gold += wave_bonus
-            sound_manager.play("gold")
+            sound_manager.play("wave_cleared")
             self.effects.add_floating_text(
                 GAME_WIDTH // 2, GAME_HEIGHT // 2 - 40,
                 t("wave_cleared").format(wave=self.wave_num, bonus=wave_bonus),
@@ -393,17 +405,23 @@ class Game:
                     if self.lives <= 0:
                         self.lives = 0
                         self.state = "game_over"
+                        sound_manager.play("defeat")
                         highscore_manager.update_score(self.current_level, self.wave_num, self.kills, False)
                 else:
                     self.gold += enemy.reward
                     self.kills += 1
-                    sound_manager.play("gold")
+                    # Мелочь — монетка, крупных — взрыв (иначе два звука на каждое убийство).
+                    if enemy.enemy_type in ("tank", "boss", "mega_boss"):
+                        sound_manager.play("death")
+                    else:
+                        sound_manager.play("gold")
                     self.effects.add_gold_text(enemy.x, enemy.y - 15, enemy.reward)
                     self.effects.add_death_explosion(enemy.x, enemy.y, enemy.color)
 
                     if enemy.can_split and not enemy.has_split:
                         split_enemies = enemy.get_split_enemies()
                         new_enemies.extend(split_enemies)
+                        sound_manager.play("split")
 
         self.enemies = [e for e in self.enemies if e.alive]
         self.enemies.extend(new_enemies)
@@ -774,9 +792,14 @@ if __name__ == "__main__":
         # Exercise the packaged resources and audio without requiring a real display.
         from fonts import get_font
         from paths import RESOURCE_DIR
+        from sound import KENNEY_DIGITAL_DIR, KENNEY_IMPACT_DIR
         pygame.init()
         get_font(20).render("Test Привет 😀", True, (255, 255, 255))
         assert (RESOURCE_DIR / "sounds" / "license.txt").is_file()
+        assert (KENNEY_DIGITAL_DIR / "laser1.ogg").is_file()
+        assert (KENNEY_IMPACT_DIR / "impactGeneric_light_000.ogg").is_file()
+        assert sound_manager.sounds.get("laser") is not None
+        assert sound_manager.sounds.get("explosion") is not None
         pygame.quit()
         print("Self-test passed")
     else:
