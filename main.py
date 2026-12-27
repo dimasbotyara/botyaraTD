@@ -1,7 +1,14 @@
 # main.py — Главный файл игры botyaraTD с мультиязычностью и сохранением настроек
 
-import pygame
+import os
 import sys
+
+# Self-test должен работать и на машине без дисплея/звукового устройства.
+if "--self-test" in sys.argv:
+    os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+    os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
+
+import pygame
 import math
 import random
 import ctypes
@@ -119,28 +126,28 @@ class Game:
                     color = bg_col if (row + col) % 2 == 0 else bg_alt
                     pygame.draw.rect(self.map_surface, color, (x, y, CELL_SIZE, CELL_SIZE))
 
-                    random.seed(row * 100 + col + self.current_level * 50)
+                    rng = random.Random(row * 100 + col + self.current_level * 50)
                     for _ in range(2):
-                        gx = x + random.randint(5, CELL_SIZE - 5)
-                        gy = y + random.randint(5, CELL_SIZE - 5)
-                        gl = random.randint(2, 5)
+                        gx = x + rng.randint(5, CELL_SIZE - 5)
+                        gy = y + rng.randint(5, CELL_SIZE - 5)
+                        gl = rng.randint(2, 5)
                         gc = self.level_info.get("detail_color", bg_alt)
-                        pygame.draw.line(self.map_surface, gc, (gx, gy), (gx + random.randint(-2, 2), gy - gl), 1)
+                        pygame.draw.line(self.map_surface, gc, (gx, gy), (gx + rng.randint(-2, 2), gy - gl), 1)
 
                 elif cell in (1, 2, 3):
                     pygame.draw.rect(self.map_surface, path_col, (x, y, CELL_SIZE, CELL_SIZE))
 
-                    random.seed(row * 100 + col + 999)
+                    rng = random.Random(row * 100 + col + 999)
                     for _ in range(4):
-                        sx = x + random.randint(2, CELL_SIZE - 3)
-                        sy = y + random.randint(2, CELL_SIZE - 3)
+                        sx = x + rng.randint(2, CELL_SIZE - 3)
+                        sy = y + rng.randint(2, CELL_SIZE - 3)
                         sc = (
-                            path_col[0] + random.randint(-15, 15),
-                            path_col[1] + random.randint(-15, 15),
-                            path_col[2] + random.randint(-15, 15),
+                            path_col[0] + rng.randint(-15, 15),
+                            path_col[1] + rng.randint(-15, 15),
+                            path_col[2] + rng.randint(-15, 15),
                         )
                         sc = tuple(max(0, min(255, c)) for c in sc)
-                        pygame.draw.circle(self.map_surface, sc, (sx, sy), random.randint(1, 2))
+                        pygame.draw.circle(self.map_surface, sc, (sx, sy), rng.randint(1, 2))
 
                     if row > 0 and game_map[row - 1][col] == 0:
                         pygame.draw.line(self.map_surface, border_col, (x, y), (x + CELL_SIZE, y), 2)
@@ -273,7 +280,8 @@ class Game:
                 for pt in self.path[::4]:
                     self.effects.add_airstrike_explosion(pt[0], pt[1])
                 for enemy in self.enemies:
-                    enemy.take_damage(350)
+                    if enemy.alive:
+                        enemy.take_damage(350)
                 self.effects.add_floating_text(GAME_WIDTH//2, 100, t("airstrike_used"), (255, 100, 50), 34, 80, icon="airstrike")
             else:
                 sound_manager.play("error")
@@ -284,8 +292,9 @@ class Game:
                 self.cd_freeze = self.max_cd_freeze
                 sound_manager.play("freeze")
                 for enemy in self.enemies:
-                    enemy.apply_slow(0.85, 5 * FPS)
-                    self.effects.add_freeze_effect(enemy.x, enemy.y)
+                    if enemy.alive:
+                        enemy.apply_slow(0.85, 5 * FPS)
+                        self.effects.add_freeze_effect(enemy.x, enemy.y)
                 self.effects.add_floating_text(GAME_WIDTH//2, 100, t("freeze_used"), (100, 200, 255), 34, 80, icon="freeze")
             else:
                 sound_manager.play("error")
@@ -376,6 +385,9 @@ class Game:
                 break
 
     def _game_tick(self):
+        if self.state != "playing":
+            return
+
         if self.wave_active and self.wave_queue:
             self.spawn_timer -= 1
             if self.spawn_timer <= 0:
@@ -404,6 +416,11 @@ class Game:
                 sound_manager.play("victory")
                 highscore_manager.update_score(self.current_level, self.wave_num, self.kills, True)
 
+        # Победа или поражение завершают этот тик: башни и снаряды не должны
+        # продолжать бой после показа итогового экрана.
+        if self.state != "playing":
+            return
+
         new_enemies = []
         for enemy in self.enemies:
             enemy.update(self.enemies)
@@ -421,6 +438,7 @@ class Game:
                         self.state = "game_over"
                         sound_manager.play("defeat")
                         highscore_manager.update_score(self.current_level, self.wave_num, self.kills, False)
+                        return
                 else:
                     self.gold += enemy.reward
                     self.kills += 1
@@ -446,7 +464,7 @@ class Game:
         for proj in self.projectiles:
             proj.update()
 
-            if not proj.alive and proj.target:
+            if not proj.alive and proj.did_hit and proj.target:
                 self.effects.add_hit_effect(proj.target.x, proj.target.y, proj.color)
                 sound_manager.play("hit")
 
@@ -499,6 +517,14 @@ class Game:
                 return
 
         if mx >= GAME_WIDTH:
+            if button == 3:
+                self.selected_tower_type = None
+                self.selected_placed_tower = None
+                self.sidebar.selected_tower_type = None
+                self.sidebar.selected_placed_tower = None
+            if button != 1:
+                return
+
             for btn in self.sidebar.tower_buttons:
                 if btn.rect.collidepoint(mouse_pos) and btn.affordable:
                     self.select_tower_type(btn.tower_type)

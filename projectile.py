@@ -19,6 +19,8 @@ class Projectile:
         self.size = size
         self.proj_type = proj_type
         self.alive = True
+        # True только после фактического попадания, а не из-за смерти цели.
+        self.did_hit = False
 
         # Для ракет
         self.trail = []
@@ -73,6 +75,7 @@ class Projectile:
     def hit(self):
         """Попадание по цели"""
         self.alive = False
+        self.did_hit = True
         if self.target and self.target.alive:
             self.target.take_damage(self.damage)
 

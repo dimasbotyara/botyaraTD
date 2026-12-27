@@ -6,7 +6,7 @@ import math
 from settings import (
     BLACK, BTN_BLUE, BTN_BLUE_HOVER, BTN_GREEN, BTN_GREEN_HOVER, BTN_RED, BTN_RED_HOVER,
     BTN_YELLOW, BTN_YELLOW_HOVER, CELL_SIZE, DARK_GRAY, DIFFICULTY_MODIFIERS, GAME_WIDTH,
-    GOLD_COLOR, GRAY, HP_BG, HP_GREEN, HP_RED, HP_YELLOW, LIGHT_GRAY, MAX_WAVES,
+    GAME_HEIGHT, GOLD_COLOR, GRAY, HP_BG, HP_GREEN, HP_RED, HP_YELLOW, LIGHT_GRAY, MAX_WAVES,
     SIDEBAR_WIDTH, START_LIVES, TOWER_COLORS, TOWER_COLORS_DARK, TOWER_STATS, UI_BG,
     UI_BORDER, UI_HOVER, UI_PANEL, UI_SELECTED, WHITE, WINDOW_HEIGHT, WINDOW_WIDTH,
 )
@@ -196,6 +196,8 @@ class InWorldTowerMenu:
         y = tower.y - CELL_SIZE // 2 - self.height - 12
         if y < 10:
             y = tower.y + CELL_SIZE // 2 + 12
+        # Нижняя башня не должна выталкивать кнопки за пределы игрового поля.
+        y = max(10, min(GAME_HEIGHT - self.height - 10, y))
         return pygame.Rect(x, y, self.width, self.height)
 
     def get_buttons_rects(self, menu_rect):
@@ -445,7 +447,7 @@ class Sidebar:
 
 
 class LevelSelectMenu:
-    """ Карусель выбора 5 уровней с блокировкой замков и векторными иконками """
+    """Карусель выбора уровней с блокировкой замков и векторными иконками."""
 
     def __init__(self):
         self.title_font = get_font(65)
@@ -660,7 +662,7 @@ class MainMenu:
                          (WINDOW_WIDTH // 2 + line_w // 2, line_y), 2)
 
         desc_lines = [
-            "5 Level Campaign | 8 Tower Types | Super Abilities",
+            f"{len(LEVEL_DATA)} Level Campaign | 8 Tower Types | Super Abilities",
             "Custom Audio Support | Juicy Visuals",
         ]
         for i, line in enumerate(desc_lines):
