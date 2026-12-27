@@ -1,6 +1,7 @@
 # config.py — Настройки и локализация (RU / EN)
 
 import json
+import math
 import os
 from pathlib import Path
 
@@ -154,20 +155,42 @@ class ConfigManager:
         self.load_config()
 
     def load_config(self):
-        """Загрузка конфигурации из пользовательской папки."""
+        """Загрузка конфигурации из пользовательской папки.
+
+        Каждый параметр проверяется отдельно: повреждённое значение не должно
+        отменять загрузку остальных настроек или остановить запуск игры.
+        """
         migrate_legacy_file(CONFIG_FILE)
-        if os.path.exists(CONFIG_FILE):
-            try:
-                with open(CONFIG_FILE, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                    self.screen_shake = data.get("screen_shake", True) is not False
-                    self.language = data.get("language", "ru")
-                    self.volume = float(data.get("volume", 0.5))
-                    self.difficulty = int(data.get("difficulty", 1))
-                    if self.difficulty not in DIFFICULTY_MODIFIERS:
-                        self.difficulty = 1
-            except Exception as e:
-                print(f"Ошибка загрузки config.json: {e}")
+        if not os.path.exists(CONFIG_FILE):
+            return
+        try:
+            with open(CONFIG_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if not isinstance(data, dict):
+                raise ValueError("config root must be an object")
+        except (OSError, ValueError, TypeError) as e:
+            print(f"Ошибка загрузки config.json: {e}")
+            return
+
+        language = data.get("language", "ru")
+        self.language = language if isinstance(language, str) and language in TRANSLATIONS else "ru"
+
+        try:
+            volume = float(data.get("volume", 0.5))
+            if not math.isfinite(volume):
+                raise ValueError("volume must be finite")
+            self.volume = max(0.0, min(1.0, volume))
+        except (TypeError, ValueError, OverflowError):
+            self.volume = 0.5
+
+        try:
+            difficulty = int(data.get("difficulty", 1))
+        except (TypeError, ValueError, OverflowError):
+            difficulty = 1
+        self.difficulty = difficulty if difficulty in DIFFICULTY_MODIFIERS else 1
+
+        screen_shake = data.get("screen_shake", True)
+        self.screen_shake = screen_shake if isinstance(screen_shake, bool) else True
 
     def save_config(self):
         """Сохранение конфигурации в файл config.json"""

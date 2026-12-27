@@ -88,10 +88,14 @@ class Enemy:
         self.flash_timer = 0
 
     def apply_slow(self, amount, duration):
-        """Замедление"""
+        """Замедление; повторное попадание продлевает действующий эффект."""
+        if amount <= 0:
+            return
         if amount > self.slow_amount:
             self.slow_amount = amount
             self.slow_timer = duration
+        elif amount == self.slow_amount:
+            self.slow_timer = max(self.slow_timer, duration)
 
     def apply_poison(self, dps, duration):
         """Отравление"""
@@ -100,6 +104,8 @@ class Enemy:
 
     def take_damage(self, damage):
         """Получить урон"""
+        if not self.alive:
+            return 0
         self.flash_timer = 6
 
         # Призрак может уклониться
@@ -128,6 +134,8 @@ class Enemy:
             return
 
         self.anim_timer += 1
+        if self.flash_timer > 0:
+            self.flash_timer -= 1
 
         # Замедление
         if self.slow_timer > 0:
@@ -147,6 +155,8 @@ class Enemy:
             if self.hp <= 0:
                 self.hp = 0
                 self.alive = False
+                # Мёртвый враг не должен лечить других или продолжать движение.
+                return
         else:
             self.poison_dps = 0
             self.is_poisoned_visual = False
@@ -170,24 +180,44 @@ class Enemy:
         if self.heal_cooldown > 0:
             self.heal_cooldown -= 1
 
-        # Движение по пути
-        if self.path_index < len(self.path) - 1:
+        # Движение по пути. Остаток скорости переносится через поворот,
+        # поэтому враг не останавливается и не срезает углы.
+        if self.path_index >= len(self.path) - 1:
+            self.reached_end = True
+            self.alive = False
+            return
+
+        remaining = max(0.0, self.speed)
+        while remaining > 0 and self.alive:
             target = self.path[self.path_index + 1]
             dx = target[0] - self.x
             dy = target[1] - self.y
             dist = math.hypot(dx, dy)
 
-            if dist > 0:
-                self.angle = math.atan2(dy, dx)
+            if dist <= 0:
+                self.path_index += 1
+                self.x = float(target[0])
+                self.y = float(target[1])
+                if self.path_index >= len(self.path) - 1:
+                    self.reached_end = True
+                    self.alive = False
+                    return
+                continue
 
-            if dist < self.speed:
+            self.angle = math.atan2(dy, dx)
+            if dist <= remaining:
+                self.x = float(target[0])
+                self.y = float(target[1])
+                remaining -= dist
                 self.path_index += 1
                 if self.path_index >= len(self.path) - 1:
                     self.reached_end = True
                     self.alive = False
+                    return
             else:
-                self.x += (dx / dist) * self.speed
-                self.y += (dy / dist) * self.speed
+                self.x += (dx / dist) * remaining
+                self.y += (dy / dist) * remaining
+                remaining = 0
 
     def get_split_enemies(self):
         """Создает мелких врагов при смерти делителя"""
@@ -224,9 +254,8 @@ class Enemy:
         # Основной цвет
         color = self.color
 
-        # Мигание при уроне
+        # Мигание при уроне (таймер обновляется в update, а не при отрисовке)
         if self.flash_timer > 0:
-            self.flash_timer -= 1
             color = (255, 255, 255)
 
         # Стелс
